@@ -1,0 +1,204 @@
+# ESP32 Explained
+
+Example code for the **ESP32 Explained** Shorts by Dr. Mohamed A. Torad (Electronics and Communication Engineering, HTI) on the YouTube channel *Mohamed A. Torad* (@HTI2007).
+
+Board: ESP32 DevKit, Arduino IDE with the ESP32 core 3.x. Serial Monitor at 115200 baud. Replace YOUR_WIFI / YOUR_PASSWORD with your own network.
+
+## Part 1: ESP32 Board Tour
+
+```cpp
+void setup(){pinMode(2,OUTPUT);}            // blue LED on GPIO 2
+void loop(){digitalWrite(2,!digitalRead(2));delay(500);}
+```
+
+## Part 2: Inside the ESP32 Chip
+
+```cpp
+void setup(){Serial.begin(115200);
+  Serial.printf("Chip: %s rev %d, %d cores, %d MHz\n",ESP.getChipModel(),ESP.getChipRevision(),ESP.getChipCores(),ESP.getCpuFreqMHz());
+  Serial.printf("Flash: %d MB, free heap: %d bytes\n",ESP.getFlashChipSize()/1048576,ESP.getFreeHeap());}
+void loop(){}
+```
+
+## Part 3: ESP32 Pins Explained
+
+```cpp
+// Safe general GPIOs: 4, 13, 16-19, 21-23, 25-27, 32, 33. Input-only: 34, 35, 36(VP), 39(VN).
+void setup(){pinMode(4,INPUT_PULLUP);pinMode(2,OUTPUT);}
+void loop(){digitalWrite(2,digitalRead(4)==LOW);}
+```
+
+## Part 4: Analog: ADC, DAC and Touch
+
+```cpp
+void setup(){Serial.begin(115200);}
+void loop(){int a=analogRead(34);           // ADC1, 0..4095
+  dacWrite(25,a/16);                         // DAC1, 0..255
+  Serial.printf("ADC=%d  touch T0=%d\n",a,touchRead(4));delay(200);}
+```
+
+## Part 5: Communication: UART, I2C, SPI
+
+```cpp
+#include <Wire.h>
+void setup(){Serial.begin(115200);Wire.begin(21,22);
+  for(byte a=1;a<127;a++){Wire.beginTransmission(a);if(Wire.endTransmission()==0)Serial.printf("I2C device at 0x%02X\n",a);}}
+void loop(){}
+```
+
+## Part 6: PWM, Timers and Motors
+
+```cpp
+void setup(){ledcAttach(2,5000,8);}          // ESP32 core 3.x: pin, freq, bits
+void loop(){for(int d=0;d<256;d++){ledcWrite(2,d);delay(4);}for(int d=255;d>=0;d--){ledcWrite(2,d);delay(4);}}
+```
+
+## Part 7: Wi-Fi, Bluetooth and ESP-NOW
+
+```cpp
+#include <WiFi.h>
+void setup(){Serial.begin(115200);WiFi.mode(WIFI_STA);int n=WiFi.scanNetworks();
+  for(int i=0;i<n;i++)Serial.printf("%s  %d dBm\n",WiFi.SSID(i).c_str(),WiFi.RSSI(i));}
+void loop(){}
+```
+
+## Part 8: Deep Sleep and Low Power
+
+```cpp
+RTC_DATA_ATTR int boots=0;
+void setup(){Serial.begin(115200);Serial.printf("Boot #%d\n",++boots);
+  esp_sleep_enable_timer_wakeup(10ULL*1000000);esp_deep_sleep_start();}
+void loop(){}
+```
+
+## Part 9: Connecting Sensors to ESP32
+
+```cpp
+#include <DHT.h>
+DHT dht(4,DHT22);
+void setup(){Serial.begin(115200);dht.begin();}
+void loop(){Serial.printf("%.1f C, %.1f %%, light=%d\n",dht.readTemperature(),dht.readHumidity(),analogRead(34));delay(2000);}
+```
+
+## Part 10: The ESP32 Family
+
+```cpp
+void setup(){Serial.begin(115200);Serial.println(ESP.getChipModel());}   // ESP32, -S2, -S3, -C3, -C6, -H2
+void loop(){}
+```
+
+## Part 11: Wi-Fi Station Mode
+
+```cpp
+#include <WiFi.h>
+void setup(){Serial.begin(115200);WiFi.begin("YOUR_WIFI","YOUR_PASSWORD");
+  while(WiFi.status()!=WL_CONNECTED){delay(300);Serial.print(".");}
+  Serial.printf("\nConnected, IP: %s\n",WiFi.localIP().toString().c_str());}
+void loop(){}
+```
+
+## Part 12: Wi-Fi Access Point Mode
+
+```cpp
+#include <WiFi.h>
+void setup(){Serial.begin(115200);WiFi.softAP("ESP32-AP","12345678");
+  Serial.printf("AP IP: %s\n",WiFi.softAPIP().toString().c_str());}
+void loop(){}
+```
+
+## Part 13: ESP32 Web Server
+
+```cpp
+#include <WiFi.h>
+#include <WebServer.h>
+WebServer srv(80);
+void setup(){WiFi.begin("YOUR_WIFI","YOUR_PASSWORD");while(WiFi.status()!=WL_CONNECTED)delay(300);
+  pinMode(2,OUTPUT);
+  srv.on("/",[](){srv.send(200,"text/html","<a href=/on>ON</a> <a href=/off>OFF</a>");});
+  srv.on("/on",[](){digitalWrite(2,1);srv.send(200,"text/plain","LED on");});
+  srv.on("/off",[](){digitalWrite(2,0);srv.send(200,"text/plain","LED off");});
+  srv.begin();}
+void loop(){srv.handleClient();}
+```
+
+## Part 14: MQTT for IoT
+
+```cpp
+#include <WiFi.h>
+#include <PubSubClient.h>
+WiFiClient net; PubSubClient mq(net);
+void setup(){WiFi.begin("YOUR_WIFI","YOUR_PASSWORD");while(WiFi.status()!=WL_CONNECTED)delay(300);
+  mq.setServer("broker.hivemq.com",1883);}
+void loop(){if(!mq.connected())mq.connect("esp32-demo");mq.loop();
+  mq.publish("hti/room1/light",String(analogRead(34)).c_str());delay(5000);}
+```
+
+## Part 15: Bluetooth Low Energy (BLE)
+
+```cpp
+#include <BLEDevice.h>
+#include <BLEServer.h>
+BLECharacteristic* ch;
+void setup(){BLEDevice::init("ESP32-BLE");auto s=BLEDevice::createServer();
+  auto svc=s->createService("4fafc201-1fb5-459e-8fcc-c5c9c331914b");
+  ch=svc->createCharacteristic("beb5483e-36e1-4688-b7f5-ea07361b26a8",BLECharacteristic::PROPERTY_READ|BLECharacteristic::PROPERTY_NOTIFY);
+  svc->start();BLEDevice::startAdvertising();}
+void loop(){ch->setValue(String(analogRead(34)).c_str());ch->notify();delay(1000);}
+```
+
+## Part 16: ESP-NOW
+
+```cpp
+#include <WiFi.h>
+#include <esp_now.h>
+uint8_t peer[]={0x24,0x6F,0x28,0x00,0x00,0x00};   // receiver MAC (print WiFi.macAddress() on it)
+void setup(){Serial.begin(115200);WiFi.mode(WIFI_STA);esp_now_init();
+  esp_now_peer_info_t p={};memcpy(p.peer_addr,peer,6);esp_now_add_peer(&p);}
+void loop(){int v=analogRead(34);esp_now_send(peer,(uint8_t*)&v,sizeof v);delay(1000);}
+```
+
+## Part 17: Deep Sleep
+
+```cpp
+RTC_DATA_ATTR int count=0;
+void setup(){Serial.begin(115200);Serial.printf("Wake #%d, reading=%d\n",++count,analogRead(34));
+  esp_sleep_enable_timer_wakeup(60ULL*1000000);   // 60 s
+  esp_sleep_enable_ext0_wakeup(GPIO_NUM_33,0);     // or a button to GND
+  esp_deep_sleep_start();}
+void loop(){}
+```
+
+## Part 18: OTA Updates
+
+```cpp
+#include <WiFi.h>
+#include <ArduinoOTA.h>
+void setup(){WiFi.begin("YOUR_WIFI","YOUR_PASSWORD");while(WiFi.status()!=WL_CONNECTED)delay(300);
+  ArduinoOTA.setHostname("esp32-lab");ArduinoOTA.setPassword("change-me");ArduinoOTA.begin();pinMode(2,OUTPUT);}
+void loop(){ArduinoOTA.handle();digitalWrite(2,millis()/500%2);}
+```
+
+## Part 19: FreeRTOS Tasks
+
+```cpp
+QueueHandle_t q;
+void reader(void*){for(;;){int v=analogRead(34);xQueueSend(q,&v,0);vTaskDelay(pdMS_TO_TICKS(100));}}
+void blinker(void*){pinMode(2,OUTPUT);for(;;){digitalWrite(2,!digitalRead(2));vTaskDelay(pdMS_TO_TICKS(500));}}
+void setup(){Serial.begin(115200);q=xQueueCreate(10,sizeof(int));
+  xTaskCreatePinnedToCore(reader,"reader",2048,NULL,1,NULL,1);
+  xTaskCreatePinnedToCore(blinker,"blink",1024,NULL,1,NULL,0);}
+void loop(){int v;if(xQueueReceive(q,&v,portMAX_DELAY))Serial.println(v);}
+```
+
+## Part 20: LittleFS File System
+
+```cpp
+#include <LittleFS.h>
+void setup(){Serial.begin(115200);LittleFS.begin(true);
+  File f=LittleFS.open("/log.txt","a");f.printf("%lu,%d\n",millis(),analogRead(34));f.close();
+  f=LittleFS.open("/log.txt","r");while(f.available())Serial.write(f.read());f.close();}
+void loop(){}
+```
+
+## License
+MIT. Free to use in your classes and projects.

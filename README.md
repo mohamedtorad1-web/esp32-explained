@@ -200,5 +200,50 @@ void setup(){Serial.begin(115200);LittleFS.begin(true);
 void loop(){}
 ```
 
+## Part 21: Preferences: Save Settings
+
+```cpp
+#include <Preferences.h>
+Preferences p;
+void setup(){Serial.begin(115200);p.begin("app",false);int n=p.getInt("boots",0)+1;p.putInt("boots",n);p.end();
+  Serial.printf("This board has started %d times\n",n);}
+void loop(){}
+```
+
+## Part 22: GPIO Interrupts
+
+```cpp
+volatile bool pressed=false; volatile int count=0;
+void IRAM_ATTR isr(){pressed=true;count++;}
+void setup(){Serial.begin(115200);pinMode(4,INPUT_PULLUP);attachInterrupt(4,isr,FALLING);}
+void loop(){if(pressed){pressed=false;Serial.printf("Pressed %d times\n",count);}}
+```
+
+## Part 23: Hardware Timers
+
+```cpp
+hw_timer_t* t; volatile bool tick=false;
+void IRAM_ATTR onTimer(){tick=true;}
+void setup(){Serial.begin(115200);pinMode(2,OUTPUT);t=timerBegin(1000000);timerAttachInterrupt(t,&onTimer);timerAlarm(t,500000,true,0);}
+void loop(){if(tick){tick=false;digitalWrite(2,!digitalRead(2));}}   // ESP32 core 3.x
+```
+
+## Part 24: Capacitive Touch
+
+```cpp
+const int TH=40;   // measure your own untouched/touched values first
+void setup(){Serial.begin(115200);pinMode(2,OUTPUT);}
+void loop(){int v=touchRead(4);digitalWrite(2,v<TH);Serial.println(v);delay(100);}
+```
+
+## Part 25: ESP32-CAM
+
+```cpp
+// ESP32-CAM (AI-Thinker): Tools > Board > "AI Thinker ESP32-CAM", PSRAM enabled.
+// Open File > Examples > ESP32 > Camera > CameraWebServer,
+// select #define CAMERA_MODEL_AI_THINKER, put your Wi-Fi name/password, upload with GPIO0 to GND,
+// then remove the jumper, press reset, and open the IP address shown in the Serial Monitor.
+```
+
 ## License
 MIT. Free to use in your classes and projects.

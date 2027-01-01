@@ -245,5 +245,61 @@ void loop(){int v=touchRead(4);digitalWrite(2,v<TH);Serial.println(v);delay(100)
 // then remove the jumper, press reset, and open the IP address shown in the Serial Monitor.
 ```
 
+## Part 26: HTTP Client and JSON
+
+```cpp
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+void setup(){Serial.begin(115200);WiFi.begin("YOUR_WIFI","YOUR_PASSWORD");while(WiFi.status()!=WL_CONNECTED)delay(300);
+  HTTPClient http;http.begin("http://worldtimeapi.org/api/timezone/Africa/Cairo");
+  if(http.GET()==200){JsonDocument d;deserializeJson(d,http.getString());Serial.println((const char*)d["datetime"]);}http.end();}
+void loop(){}
+```
+
+## Part 27: NTP Internet Time
+
+```cpp
+#include <WiFi.h>
+#include <time.h>
+void setup(){Serial.begin(115200);WiFi.begin("YOUR_WIFI","YOUR_PASSWORD");while(WiFi.status()!=WL_CONNECTED)delay(300);
+  configTime(2*3600,0,"pool.ntp.org");}   // Cairo = UTC+2
+void loop(){struct tm t;if(getLocalTime(&t))Serial.println(&t,"%Y-%m-%d %H:%M:%S");delay(1000);}
+```
+
+## Part 28: Telegram Bot
+
+```cpp
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <UniversalTelegramBot.h>
+WiFiClientSecure c; UniversalTelegramBot bot("YOUR_BOT_TOKEN",c); const String ME="YOUR_CHAT_ID";
+void setup(){pinMode(2,OUTPUT);WiFi.begin("YOUR_WIFI","YOUR_PASSWORD");while(WiFi.status()!=WL_CONNECTED)delay(300);
+  c.setCACert(TELEGRAM_CERTIFICATE_ROOT);bot.sendMessage(ME,"ESP32 online");}
+void loop(){int n=bot.getUpdates(bot.last_message_received+1);for(int i=0;i<n;i++){auto&m=bot.messages[i];if(m.chat_id!=ME)continue;
+  if(m.text=="/led_on"){digitalWrite(2,1);bot.sendMessage(ME,"LED on");}if(m.text=="/led_off"){digitalWrite(2,0);bot.sendMessage(ME,"LED off");}}delay(1000);}
+```
+
+## Part 29: ESP32-S3 and Native USB
+
+```cpp
+// ESP32-S3: Tools > USB Mode "USB-OTG (TinyUSB)". Acts as a USB keyboard.
+#include "USB.h"
+#include "USBHIDKeyboard.h"
+USBHIDKeyboard kb;
+void setup(){pinMode(0,INPUT_PULLUP);kb.begin();USB.begin();}
+void loop(){if(digitalRead(0)==LOW){kb.print("Hello from ESP32-S3!");delay(500);}}   // press BOOT
+```
+
+## Part 30: I2S Digital Audio
+
+```cpp
+// MAX98357A: BCLK=26, LRC=25, DIN=22. Plays a 440 Hz tone (ESP32 core 3.x ESP_I2S).
+#include <ESP_I2S.h>
+I2SClass i2s;
+void setup(){i2s.setPins(26,25,22);i2s.begin(I2S_MODE_STD,16000,I2S_DATA_BIT_WIDTH_16BIT,I2S_SLOT_MODE_MONO);}
+void loop(){static float ph=0;int16_t b[256];for(int i=0;i<256;i++){b[i]=3000*sin(ph);ph+=2*PI*440/16000;}i2s.write((uint8_t*)b,sizeof b);}
+```
+
 ## License
 MIT. Free to use in your classes and projects.

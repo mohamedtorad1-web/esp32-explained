@@ -301,5 +301,55 @@ void setup(){i2s.setPins(26,25,22);i2s.begin(I2S_MODE_STD,16000,I2S_DATA_BIT_WID
 void loop(){static float ph=0;int16_t b[256];for(int i=0;i<256;i++){b[i]=3000*sin(ph);ph+=2*PI*440/16000;}i2s.write((uint8_t*)b,sizeof b);}
 ```
 
+## Part 31: Bluetooth Serial
+
+```cpp
+// Original ESP32 only (not S3/C3/C6). Pair from Android, use "Serial Bluetooth Terminal".
+#include "BluetoothSerial.h"
+BluetoothSerial SerialBT;
+void setup(){Serial.begin(115200);SerialBT.begin("MyESP32");pinMode(2,OUTPUT);}
+void loop(){if(SerialBT.available()){char c=SerialBT.read();if(c=='1')digitalWrite(2,HIGH);if(c=='0')digitalWrite(2,LOW);SerialBT.printf("LED %c\n",c);}}
+```
+
+## Part 32: WebSockets
+
+```cpp
+// Library: "WebSockets" by Markus Sattler. Browser: new WebSocket("ws://ESP_IP:81")
+#include <WiFi.h>
+#include <WebSocketsServer.h>
+WebSocketsServer ws(81);
+void setup(){WiFi.begin("SSID","PASS");while(WiFi.status()!=WL_CONNECTED)delay(300);ws.begin();}
+void loop(){ws.loop();static uint32_t t=0;if(millis()-t>500){t=millis();String m=String(analogRead(34));ws.broadcastTXT(m);}}
+```
+
+## Part 33: Watchdog and Brownout
+
+```cpp
+// ESP32 Arduino core 3.x task watchdog: reset if loop() stops feeding it for 5 s
+#include <esp_task_wdt.h>
+void setup(){Serial.begin(115200);Serial.printf("Reset reason: %d\n",esp_reset_reason());   // 9 = brownout
+  esp_task_wdt_config_t c={.timeout_ms=5000,.idle_core_mask=0,.trigger_panic=true};esp_task_wdt_reconfigure(&c);esp_task_wdt_add(NULL);}
+void loop(){esp_task_wdt_reset();delay(100);}   // remove the reset call to see the watchdog fire
+```
+
+## Part 34: SD Card Data Logging
+
+```cpp
+// SD module: CS=5, SCK=18, MOSI=23, MISO=19. Card formatted FAT32.
+#include <SD.h>
+void setup(){Serial.begin(115200);if(!SD.begin(5)){Serial.println("SD failed");while(1);}}
+void loop(){File f=SD.open("/log.csv",FILE_APPEND);f.printf("%lu,%d\n",millis(),analogRead(34));f.close();delay(1000);}
+```
+
+## Part 35: Addressable RGB LEDs
+
+```cpp
+// WS2812 data on GPIO 13, separate 5 V supply, common GND. Library: "Adafruit NeoPixel"
+#include <Adafruit_NeoPixel.h>
+Adafruit_NeoPixel s(30,13,NEO_GRB+NEO_KHZ800);
+void setup(){s.begin();s.setBrightness(60);}
+void loop(){static uint16_t h=0;for(int i=0;i<30;i++)s.setPixelColor(i,s.gamma32(s.ColorHSV(h+i*2000)));s.show();h+=256;delay(20);}
+```
+
 ## License
 MIT. Free to use in your classes and projects.
